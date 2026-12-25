@@ -179,9 +179,28 @@
       </div>
 
       <form onsubmit="salvarNovaAtividade(event)" class="space-y-3">
+        <!-- Para quem -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Para quem</label>
+          <input type="text" id="novaParaQuem" required placeholder="Ex: Matheus, Rayssa, Blue..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <!-- Nome da atividade / remédio -->
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Nome da atividade / remédio</label>
           <input type="text" id="novaTitulo" required placeholder="Ex: Dipirona 500mg" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <!-- Dosagem / Detalhe com checkbox "Não precisa" -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="novaDosagem" class="text-xs font-semibold text-slate-700">Dosagem / quantidade</label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+              <input type="checkbox" id="dosagemNaoPrecisa" onchange="toggleDosagem()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+              Não precisa
+            </label>
+          </div>
+          <input type="text" id="novaDosagem" required placeholder="Ex: 1 comprimido, 20 gotas, 5ml..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400">
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -264,6 +283,21 @@
 
     function abrirTelaPerfil() {
       document.getElementById('profileScreen').classList.remove('hidden');
+    }
+
+    function toggleDosagem() {
+      const checkbox = document.getElementById('dosagemNaoPrecisa');
+      const input = document.getElementById('novaDosagem');
+      if (checkbox.checked) {
+        input.value = '';
+        input.disabled = true;
+        input.required = false;
+        input.placeholder = 'Não necessário';
+      } else {
+        input.disabled = false;
+        input.required = true;
+        input.placeholder = 'Ex: 1 comprimido, 20 gotas, 5ml...';
+      }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -396,6 +430,8 @@
 
       container.innerHTML = itens.map(item => {
         const done = !!item.reg;
+        const paraQuem = item.act.paraQuem ? `<span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">${item.act.paraQuem}</span>` : '';
+        const dosagem = item.act.dosagem ? `<span>• ${item.act.dosagem}</span>` : '';
         return `
           <div class="bg-white rounded-xl p-4 border ${done ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'} shadow-sm flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
@@ -404,8 +440,10 @@
               </div>
               <div class="min-w-0">
                 <div class="font-bold text-sm ${done ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${item.act.titulo}</div>
-                <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                  ${paraQuem}
                   <span>${item.act.categoria}</span>
+                  ${dosagem}
                   ${done ? `<span class="text-emerald-600 font-semibold"><i class="fa-solid fa-check-double"></i> ${item.reg.horarioRealizado} (${item.reg.feitoPor})</span>` : ''}
                 </div>
               </div>
@@ -431,11 +469,17 @@
       container.innerHTML = dbAtividades.map(act => {
         const diasStr = String(act.diasSemana).split(',').map(d => nomesDias[Number(d)]).join(', ');
         const periodo = act.dataFim ? `Até ${String(act.dataFim).slice(0, 10).split('-').reverse().join('/')}` : 'Contínuo';
+        const detalhes = [
+          act.paraQuem ? `Para: ${act.paraQuem}` : '',
+          act.dosagem ? act.dosagem : ''
+        ].filter(Boolean).join(' • ');
+
         return `
           <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="font-bold text-slate-800 text-sm">${act.titulo}</div>
+                ${detalhes ? `<div class="text-xs text-blue-600 font-medium mt-0.5">${detalhes}</div>` : ''}
                 <div class="text-xs text-slate-500 mt-1">
                   <i class="fa-regular fa-clock mr-1"></i>${act.horarios}
                 </div>
@@ -502,6 +546,7 @@
     }
 
     function abrirModalNova() {
+      document.getElementById('novaParaQuem').value = usuarioAtual;
       const modal = document.getElementById('modalNova');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -531,6 +576,9 @@
         dataFim = d.toISOString().split('T')[0];
       }
 
+      const dosagemNaoPrecisa = document.getElementById('dosagemNaoPrecisa').checked;
+      const dosagem = dosagemNaoPrecisa ? '' : document.getElementById('novaDosagem').value.trim();
+
       const btn = document.getElementById('btnSalvarNova');
       btn.disabled = true;
       btn.textContent = 'Salvando...';
@@ -538,7 +586,9 @@
       try {
         await postAPI({
           action: 'addAtividade',
+          paraQuem: document.getElementById('novaParaQuem').value.trim(),
           titulo: document.getElementById('novaTitulo').value.trim(),
+          dosagem,
           categoria: document.getElementById('novaCategoria').value,
           horarios: document.getElementById('novaHorarios').value.split(',').map(h => h.trim()).filter(Boolean).join(','),
           diasSemana: dias.join(','),
@@ -546,6 +596,9 @@
           dataFim
         });
         document.getElementById('novaTitulo').value = '';
+        document.getElementById('novaDosagem').value = '';
+        document.getElementById('dosagemNaoPrecisa').checked = false;
+        toggleDosagem();
         document.getElementById('novaDuracao').value = '';
         fecharModalNova();
         await carregarDados();
