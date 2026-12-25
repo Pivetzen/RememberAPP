@@ -20,9 +20,46 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
 
+  <!-- Tela Inicial: Escolha de Perfil -->
+  <div id="profileScreen" class="fixed inset-0 z-40 bg-slate-50 flex items-center justify-center p-6">
+    <div class="w-full max-w-sm text-center">
+      <img src="icon-192.png" alt="Remember APP" class="w-20 h-20 rounded-2xl object-cover mx-auto mb-4 shadow-md border border-slate-200">
+      <h1 class="text-2xl font-extrabold text-slate-900">Remember APP</h1>
+      <p class="text-sm text-slate-500 mt-1 mb-7">Quem está acessando agora?</p>
+
+      <div class="space-y-3.5">
+        <button onclick="selecionarPerfil('Matheus')" class="w-full bg-white hover:bg-blue-50 active:scale-[0.98] border-2 border-slate-200 hover:border-blue-600 rounded-2xl p-5 shadow-sm transition flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 text-left">
+            <div class="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl font-bold shrink-0">
+              M
+            </div>
+            <div>
+              <div class="text-lg font-bold text-slate-900 leading-tight">Matheus</div>
+              <div class="text-xs text-slate-500">Entrar como Matheus</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400"></i>
+        </button>
+
+        <button onclick="selecionarPerfil('Rayssa')" class="w-full bg-white hover:bg-rose-50 active:scale-[0.98] border-2 border-slate-200 hover:border-rose-500 rounded-2xl p-5 shadow-sm transition flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 text-left">
+            <div class="w-12 h-12 rounded-xl bg-rose-500 text-white flex items-center justify-center text-xl font-bold shrink-0">
+              R
+            </div>
+            <div>
+              <div class="text-lg font-bold text-slate-900 leading-tight">Rayssa</div>
+              <div class="text-xs text-slate-500">Entrar como Rayssa</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-20 px-4 py-3 shadow-sm">
-    <div class="max-w-md mx-auto flex items-center justify-between">
+    <div class="max-w-md mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="icon-192.png" alt="Remember APP" class="w-8 h-8 rounded-md object-cover shrink-0 border border-slate-200">
         <div class="min-w-0">
@@ -30,11 +67,11 @@
           <p class="text-xs text-slate-500 truncate" id="statusSync">Sincronizado</p>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <select id="userSelect" class="text-xs bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 font-medium text-slate-700 focus:outline-none">
-          <option value="Matheus">Eu (Matheus)</option>
-          <option value="Rayssa">Rayssa</option>
-        </select>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="abrirTelaPerfil()" class="text-xs bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 flex items-center gap-1.5 active:scale-95 transition" title="Trocar perfil">
+          <i class="fa-regular fa-user text-blue-600"></i>
+          <span id="badgeUsuario">Matheus</span>
+        </button>
         <button onclick="carregarDados()" class="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 active:scale-95 transition" title="Atualizar">
           <i class="fa-solid fa-rotate-right" id="refreshIcon"></i>
         </button>
@@ -203,12 +240,30 @@
     let dbAtividades = [];
     let dbRegistros = [];
     let itemCheckAtual = null;
+    let usuarioAtual = 'Matheus';
 
     const hojeISO = () => {
       const d = new Date();
       const off = d.getTimezoneOffset();
       return new Date(d.getTime() - off * 60000).toISOString().split('T')[0];
     };
+
+    function atualizarBadgeUsuario() {
+      document.getElementById('badgeUsuario').textContent = usuarioAtual;
+    }
+
+    function selecionarPerfil(nome) {
+      usuarioAtual = nome;
+      localStorage.setItem('rotina_usuario', nome);
+      atualizarBadgeUsuario();
+      document.getElementById('profileScreen').classList.add('hidden');
+      trocarAba('hoje');
+      carregarDados();
+    }
+
+    function abrirTelaPerfil() {
+      document.getElementById('profileScreen').classList.remove('hidden');
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
       const today = hojeISO();
@@ -220,12 +275,14 @@
       });
 
       const savedUser = localStorage.getItem('rotina_usuario');
-      if (savedUser) document.getElementById('userSelect').value = savedUser;
-      document.getElementById('userSelect').addEventListener('change', (e) => {
-        localStorage.setItem('rotina_usuario', e.target.value);
-      });
-
-      carregarDados();
+      if (savedUser === 'Matheus' || savedUser === 'Rayssa') {
+        usuarioAtual = savedUser;
+        atualizarBadgeUsuario();
+        document.getElementById('profileScreen').classList.add('hidden');
+        carregarDados();
+      } else {
+        atualizarBadgeUsuario();
+      }
     });
 
     async function carregarDados() {
@@ -395,7 +452,7 @@
     function abrirModalCheck(actId, titulo, horaPrevista) {
       itemCheckAtual = { actId, horaPrevista, data: document.getElementById('inputData').value };
       document.getElementById('checkTitulo').textContent = titulo;
-      document.getElementById('checkSubtitulo').textContent = `Previsto para ${horaPrevista}`;
+      document.getElementById('checkSubtitulo').textContent = `Previsto para ${horaPrevista} • Perfil: ${usuarioAtual}`;
       const now = new Date();
       document.getElementById('checkHorarioReal').value = now.toTimeString().slice(0, 5);
       const modal = document.getElementById('modalCheck');
@@ -421,7 +478,7 @@
           data: itemCheckAtual.data,
           horarioPrevisto: itemCheckAtual.horaPrevista,
           horarioRealizado: document.getElementById('checkHorarioReal').value,
-          feitoPor: document.getElementById('userSelect').value
+          feitoPor: usuarioAtual
         });
         fecharModalCheck();
         await carregarDados();
