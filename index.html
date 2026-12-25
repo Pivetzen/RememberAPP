@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Rotina Diária Compartilhada</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .day-btn.active { background-color: #2563eb; color: #fff; border-color: #2563eb; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 px-4 py-3 shadow-sm">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-pills text-blue-600"></i> Rotina & Remédios
+        </h1>
+        <p class="text-xs text-slate-500" id="statusSync">Sincronizado</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="userSelect" class="text-xs bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 font-medium text-slate-700 focus:outline-none">
+          <option value="Matheus">Eu (Matheus)</option>
+          <option value="Rayssa">Rayssa</option>
+        </select>
+        <button onclick="carregarDados()" class="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 active:scale-95 transition" title="Atualizar">
+          <i class="fa-solid fa-rotate-right" id="refreshIcon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-md mx-auto px-4 pt-4">
+
+    <!-- ABA: HOJE -->
+    <section id="tabHoje">
+      <!-- Seletor de Data -->
+      <div class="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200 mb-4 shadow-sm">
+        <button onclick="mudarData(-1)" class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 active:scale-95">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <div class="text-center">
+          <div class="font-bold text-slate-900 text-sm capitalize" id="labelData">Hoje</div>
+          <input type="date" id="inputData" onchange="renderizarHoje()" class="text-xs text-slate-500 bg-transparent text-center focus:outline-none">
+        </div>
+        <button onclick="mudarData(1)" class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 active:scale-95">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <!-- Resumo do Dia -->
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-3">
+          <span class="text-xs text-blue-600 font-medium">Pendentes</span>
+          <div class="text-2xl font-bold text-blue-900" id="countPendentes">0</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+          <span class="text-xs text-emerald-600 font-medium">Realizadas</span>
+          <div class="text-2xl font-bold text-emerald-900" id="countFeitas">0</div>
+        </div>
+      </div>
+
+      <!-- Lista de Atividades do Dia -->
+      <div id="listaHoje" class="space-y-3">
+        <div class="text-center py-10 text-slate-400 text-sm">
+          <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
+          <p>Carregando rotina...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA: CADASTRADAS -->
+    <section id="tabAtividades" class="hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-slate-800">Atividades Cadastradas</h2>
+        <button onclick="abrirModalNova()" class="text-xs bg-blue-600 text-white px-3 py-2 rounded-lg font-semibold flex items-center gap-1.5 shadow-sm active:scale-95">
+          <i class="fa-solid fa-plus"></i> Nova
+        </button>
+      </div>
+      <div id="listaAtividades" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- Navegação Inferior -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-20">
+    <div class="max-w-md mx-auto grid grid-cols-3 h-16">
+      <button onclick="trocarAba('hoje')" id="navHoje" class="flex flex-col items-center justify-center text-blue-600 font-medium text-xs gap-1">
+        <i class="fa-solid fa-calendar-check text-lg"></i>
+        <span>Hoje</span>
+      </button>
+      <button onclick="abrirModalNova()" class="flex flex-col items-center justify-center">
+        <div class="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md active:scale-95 transition">
+          <i class="fa-solid fa-plus text-lg"></i>
+        </div>
+      </button>
+      <button onclick="trocarAba('atividades')" id="navAtividades" class="flex flex-col items-center justify-center text-slate-400 font-medium text-xs gap-1">
+        <i class="fa-solid fa-list-check text-lg"></i>
+        <span>Gerenciar</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal: Marcar como Realizado -->
+  <div id="modalCheck" class="fixed inset-0 bg-slate-900/50 z-30 hidden items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-xl">
+      <h3 class="font-bold text-slate-900 text-base mb-1" id="checkTitulo">Confirmar Atividade</h3>
+      <p class="text-xs text-slate-500 mb-4" id="checkSubtitulo">Horário previsto: 08:00</p>
+
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Horário que foi realizado</label>
+      <input type="time" id="checkHorarioReal" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base font-medium mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+      <div class="flex gap-2">
+        <button onclick="fecharModalCheck()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>
+        <button onclick="salvarCheck()" id="btnSalvarCheck" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm flex items-center justify-center gap-2">
+          <i class="fa-solid fa-check"></i> Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Nova Atividade -->
+  <div id="modalNova" class="fixed inset-0 bg-slate-900/50 z-30 hidden items-end sm:items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-xl my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-slate-900 text-base">Nova Atividade</h3>
+        <button onclick="fecharModalNova()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form onsubmit="salvarNovaAtividade(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nome da atividade / remédio</label>
+          <input type="text" id="novaTitulo" required placeholder="Ex: Dipirona 500mg" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Categoria</label>
+            <select id="novaCategoria" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="Remédio">💊 Remédio</option>
+              <option value="Saúde">🩺 Saúde</option>
+              <option value="Casa">🏠 Casa</option>
+              <option value="Geral">📌 Geral</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Duração (dias)</label>
+            <input type="number" id="novaDuracao" min="1" placeholder="Vazio = contínuo" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Horários (separados por vírgula)</label>
+          <input type="text" id="novaHorarios" required placeholder="Ex: 08:00, 20:00" value="08:00" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <div class="flex gap-2 mt-1.5">
+            <button type="button" onclick="preencherHorarios('08:00')" class="text-[11px] bg-slate-100 px-2 py-1 rounded-md text-slate-600">1x/dia</button>
+            <button type="button" onclick="preencherHorarios('08:00, 20:00')" class="text-[11px] bg-slate-100 px-2 py-1 rounded-md text-slate-600">12/12h</button>
+            <button type="button" onclick="preencherHorarios('06:00, 14:00, 22:00')" class="text-[11px] bg-slate-100 px-2 py-1 rounded-md text-slate-600">8/8h</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Dias da semana</label>
+          <div class="grid grid-cols-7 gap-1" id="diasSemanaContainer">
+            <button type="button" data-dia="0" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">D</button>
+            <button type="button" data-dia="1" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">S</button>
+            <button type="button" data-dia="2" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">T</button>
+            <button type="button" data-dia="3" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">Q</button>
+            <button type="button" data-dia="4" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">Q</button>
+            <button type="button" data-dia="5" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">S</button>
+            <button type="button" data-dia="6" class="day-btn active py-2 text-xs font-bold rounded-lg border border-slate-200">S</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Data de início</label>
+          <input type="date" id="novaDataInicio" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <button type="submit" id="btnSalvarNova" class="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-sm active:scale-95 transition mt-2">
+          Salvar Atividade
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // COLE AQUI A URL DO SEU GOOGLE APPS SCRIPT (terminada em /exec)
+    // =========================================================================
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzO22tdjoKGCJsG3nv0o3NwelofludZA9lDntu8c1mujnTVErN2tkDfphwwKNVwBJID8w/exec';
+
+    let dbAtividades = [];
+    let dbRegistros = [];
+    let itemCheckAtual = null;
+
+    const hojeISO = () => {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      return new Date(d.getTime() - off * 60000).toISOString().split('T')[0];
+    };
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = hojeISO();
+      document.getElementById('inputData').value = today;
+      document.getElementById('novaDataInicio').value = today;
+
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        btn.addEventListener('click', () => btn.classList.toggle('active'));
+      });
+
+      const savedUser = localStorage.getItem('rotina_usuario');
+      if (savedUser) document.getElementById('userSelect').value = savedUser;
+      document.getElementById('userSelect').addEventListener('change', (e) => {
+        localStorage.setItem('rotina_usuario', e.target.value);
+      });
+
+      carregarDados();
+    });
+
+    async function carregarDados() {
+      const icon = document.getElementById('refreshIcon');
+      const status = document.getElementById('statusSync');
+      icon.classList.add('fa-spin');
+      status.textContent = 'Sincronizando...';
+
+      if (API_URL.includes('COLE_SUA_URL')) {
+        status.textContent = 'Configure a API_URL no código';
+        icon.classList.remove('fa-spin');
+        document.getElementById('listaHoje').innerHTML = `
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800">
+            <strong>Falta configurar:</strong> Abra o arquivo <code>index.html</code> e cole a URL do seu Google Apps Script na variável <code>API_URL</code>.
+          </div>`;
+        return;
+      }
+
+      try {
+        const res = await fetch(API_URL + '?t=' + Date.now());
+        const json = await res.json();
+        if (json.status === 'ok') {
+          dbAtividades = json.data.atividades || [];
+          dbRegistros = json.data.registros || [];
+          status.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          renderizarHoje();
+          renderizarAtividades();
+        }
+      } catch (err) {
+        status.textContent = 'Erro ao conectar';
+        console.error(err);
+      } finally {
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    async function postAPI(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    function trocarAba(aba) {
+      const isHoje = aba === 'hoje';
+      document.getElementById('tabHoje').classList.toggle('hidden', !isHoje);
+      document.getElementById('tabAtividades').classList.toggle('hidden', isHoje);
+      document.getElementById('navHoje').className = `flex flex-col items-center justify-center font-medium text-xs gap-1 ${isHoje ? 'text-blue-600' : 'text-slate-400'}`;
+      document.getElementById('navAtividades').className = `flex flex-col items-center justify-center font-medium text-xs gap-1 ${!isHoje ? 'text-blue-600' : 'text-slate-400'}`;
+    }
+
+    function mudarData(delta) {
+      const input = document.getElementById('inputData');
+      const d = new Date(input.value + 'T12:00:00');
+      d.setDate(d.getDate() + delta);
+      input.value = d.toISOString().split('T')[0];
+      renderizarHoje();
+    }
+
+    function formatarLabelData(iso) {
+      if (iso === hojeISO()) return 'Hoje';
+      const d = new Date(iso + 'T12:00:00');
+      return d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    }
+
+    function renderizarHoje() {
+      const dataSel = document.getElementById('inputData').value;
+      document.getElementById('labelData').textContent = formatarLabelData(dataSel);
+
+      const diaSemana = new Date(dataSel + 'T12:00:00').getDay();
+      const itens = [];
+
+      dbAtividades.forEach(act => {
+        if (String(act.ativo) !== 'SIM') return;
+        const dias = String(act.diasSemana).split(',').map(s => s.trim());
+        if (!dias.includes(String(diaSemana))) return;
+        if (act.dataInicio && dataSel < String(act.dataInicio).slice(0, 10)) return;
+        if (act.dataFim && dataSel > String(act.dataFim).slice(0, 10)) return;
+
+        const horarios = String(act.horarios).split(',').map(h => h.trim()).filter(Boolean);
+        horarios.forEach(hora => {
+          const reg = dbRegistros.find(r =>
+            String(r.atividadeId) === String(act.id) &&
+            String(r.data).slice(0, 10) === dataSel &&
+            String(r.horarioPrevisto).trim() === hora
+          );
+          itens.push({ act, hora, reg });
+        });
+      });
+
+      itens.sort((a, b) => a.hora.localeCompare(b.hora));
+
+      const feitas = itens.filter(i => i.reg).length;
+      document.getElementById('countFeitas').textContent = feitas;
+      document.getElementById('countPendentes').textContent = itens.length - feitas;
+
+      const container = document.getElementById('listaHoje');
+      if (itens.length === 0) {
+        container.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 text-sm">Nenhuma atividade programada para este dia.</div>`;
+        return;
+      }
+
+      container.innerHTML = itens.map(item => {
+        const done = !!item.reg;
+        return `
+          <div class="bg-white rounded-xl p-4 border ${done ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'} shadow-sm flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-14 text-center py-1.5 rounded-lg ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-50 text-blue-700'} font-bold text-sm shrink-0">
+                ${item.hora}
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-sm ${done ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${item.act.titulo}</div>
+                <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                  <span>${item.act.categoria}</span>
+                  ${done ? `<span class="text-emerald-600 font-semibold"><i class="fa-solid fa-check-double"></i> ${item.reg.horarioRealizado} (${item.reg.feitoPor})</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            ${done
+              ? `<button onclick="desfazerCheck('${item.reg.id}')" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-500 text-xs font-semibold shrink-0 hover:bg-red-50 hover:text-red-600">Desfazer</button>`
+              : `<button onclick="abrirModalCheck('${item.act.id}', '${item.act.titulo.replace(/'/g, "\\'")}', '${item.hora}')" class="px-3.5 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold shrink-0 shadow-sm active:scale-95">Feito</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderizarAtividades() {
+      const container = document.getElementById('listaAtividades');
+      if (dbAtividades.length === 0) {
+        container.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 text-sm">Nenhuma atividade cadastrada ainda.</div>`;
+        return;
+      }
+
+      const nomesDias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      container.innerHTML = dbAtividades.map(act => {
+        const diasStr = String(act.diasSemana).split(',').map(d => nomesDias[Number(d)]).join(', ');
+        const periodo = act.dataFim ? `Até ${String(act.dataFim).slice(0, 10).split('-').reverse().join('/')}` : 'Contínuo';
+        return `
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-800 text-sm">${act.titulo}</div>
+                <div class="text-xs text-slate-500 mt-1">
+                  <i class="fa-regular fa-clock mr-1"></i>${act.horarios}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${diasStr} • ${periodo}</div>
+              </div>
+              <button onclick="excluirAtividade('${act.id}')" class="text-slate-400 hover:text-red-500 p-1.5" title="Excluir">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function abrirModalCheck(actId, titulo, horaPrevista) {
+      itemCheckAtual = { actId, horaPrevista, data: document.getElementById('inputData').value };
+      document.getElementById('checkTitulo').textContent = titulo;
+      document.getElementById('checkSubtitulo').textContent = `Previsto para ${horaPrevista}`;
+      const now = new Date();
+      document.getElementById('checkHorarioReal').value = now.toTimeString().slice(0, 5);
+      const modal = document.getElementById('modalCheck');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function fecharModalCheck() {
+      const modal = document.getElementById('modalCheck');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function salvarCheck() {
+      const btn = document.getElementById('btnSalvarCheck');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
+
+      await postAPI({
+        action: 'addRegistro',
+        atividadeId: itemCheckAtual.actId,
+        data: itemCheckAtual.data,
+        horarioPrevisto: itemCheckAtual.horaPrevista,
+        horarioRealizado: document.getElementById('checkHorarioReal').value,
+        feitoPor: document.getElementById('userSelect').value
+      });
+
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirmar';
+      fecharModalCheck();
+      await carregarDados();
+    }
+
+    async function desfazerCheck(logId) {
+      if (!confirm('Desmarcar este registro?')) return;
+      await postAPI({ action: 'deleteRegistro', id: logId });
+      await carregarDados();
+    }
+
+    function abrirModalNova() {
+      const modal = document.getElementById('modalNova');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function fecharModalNova() {
+      const modal = document.getElementById('modalNova');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function preencherHorarios(valor) {
+      document.getElementById('novaHorarios').value = valor;
+    }
+
+    async function salvarNovaAtividade(e) {
+      e.preventDefault();
+      const dias = Array.from(document.querySelectorAll('.day-btn.active')).map(b => b.dataset.dia);
+      if (dias.length === 0) return alert('Selecione pelo menos um dia da semana.');
+
+      const dataInicio = document.getElementById('novaDataInicio').value;
+      const duracao = parseInt(document.getElementById('novaDuracao').value, 10);
+      let dataFim = '';
+      if (!isNaN(duracao) && duracao > 0) {
+        const d = new Date(dataInicio + 'T12:00:00');
+        d.setDate(d.getDate() + (duracao - 1));
+        dataFim = d.toISOString().split('T')[0];
+      }
+
+      const btn = document.getElementById('btnSalvarNova');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+
+      await postAPI({
+        action: 'addAtividade',
+        titulo: document.getElementById('novaTitulo').value.trim(),
+        categoria: document.getElementById('novaCategoria').value,
+        horarios: document.getElementById('novaHorarios').value.split(',').map(h => h.trim()).filter(Boolean).join(','),
+        diasSemana: dias.join(','),
+        dataInicio,
+        dataFim
+      });
+
+      btn.disabled = false;
+      btn.textContent = 'Salvar Atividade';
+      document.getElementById('novaTitulo').value = '';
+      document.getElementById('novaDuracao').value = '';
+      fecharModalNova();
+      await carregarDados();
+      trocarAba('hoje');
+    }
+
+    async function excluirAtividade(id) {
+      if (!confirm('Excluir esta atividade? Ela sumirá dos próximos dias.')) return;
+      await postAPI({ action: 'deleteAtividade', id });
+      await carregarDados();
+    }
+  </script>
+</body>
+</html>
